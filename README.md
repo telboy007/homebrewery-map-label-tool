@@ -61,10 +61,6 @@ Keep the positioning and class names compatible with the generated markup.
 
 A status line shows unsaved changes. If browser storage is unavailable, use **Download CSS** to keep a backup.
 
-### Upgrading from `.circle`
-
-Earlier versions used a `circle` class. Saved, imported or copied CSS that uses `.circle` selectors is converted to `.label` automatically. Update any existing brews to use `{{label,...}}` instead of `{{circle,...}}`.
-
 ### Preview behaviour
 
 The custom CSS is applied as CSS only (never parsed as HTML). Labels stay draggable even with large or rotated styles. If your CSS hides a label or places it off the page, a normal-sized target remains at its stored position.

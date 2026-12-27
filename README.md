@@ -4,6 +4,8 @@ A single-file browser tool for placing labels on a map and generating page-relat
 
 Images stay in your browser. Nothing is uploaded, and there is no build step or dependency.
 
+![Map preview with numbered labels placed on a trace image](media/map-and-labels.png)
+
 ## Usage
 
 1. Open `map-label-picker.html` in any modern browser.
@@ -39,6 +41,8 @@ Each label is emitted as Homebrewery markup:
 ```
 
 The `rotateN` class is omitted when rotation is 0.
+
+![Generated Homebrewery markup and the editable Required CSS panel](media/markdown-and-css.png)
 
 ## Required CSS
 

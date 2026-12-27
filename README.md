@@ -5,6 +5,7 @@ A single-file browser tool for placing labels on a map and generating page-relat
 Images stay in your browser. Nothing is uploaded, and there is no build step or dependency.
 
 ![Map preview with numbered labels placed on a trace image](media/map-and-labels.png)
+Public domain map used: https://dicegrimorium.com/snowy-fortress-checkpoint-dnd-battle-map/
 
 ## Usage
 

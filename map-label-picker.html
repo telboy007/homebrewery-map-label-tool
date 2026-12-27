@@ -1,0 +1,566 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Homebrewery Map Label Picker</title>
+<style>
+:root{color-scheme:dark;--bg:#121617;--panel:#202629;--border:#394247;--text:#eeeae1;--muted:#aeb9ba;--accent:#e8c77e;--accent-dark:#272014;--input:#151b1e;--cyan:#66d9e7}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;padding:18px 26px;border-bottom:1px solid var(--border);gap:12px;flex-wrap:wrap}
+h1{font-size:22px;letter-spacing:-.4px;margin:0}header p{margin:3px 0 0;color:var(--muted);font-size:13px}
+main{max-width:1600px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,390px);gap:16px;padding:18px 22px}
+.work,.panel{border:1px solid var(--border);border-radius:12px;background:var(--panel);min-width:0;overflow:hidden}
+.toolbar,.panel-title{padding:12px 15px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.toolbar strong{font-size:14px}.muted{color:var(--muted);font-size:12px}
+.canvas-scroll{overflow:auto;padding:18px;min-height:260px;background:#0f1416;text-align:center;max-height:calc(100vh - 176px)}
+#page{position:relative;display:block;width:min(100%,700px);aspect-ratio:8.5/11;background:#000;outline:1px solid #596269;margin:0 auto;overflow:hidden;isolation:isolate;touch-action:none;cursor:crosshair;user-select:none}
+#page.manual,#page.no-trace{background:#f5eddc}
+#trace[hidden],#emptyTrace[hidden]{display:none}
+#emptyTrace{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:88%;text-align:center;color:#635a48;font-size:14px;pointer-events:none}
+#page.moving{cursor:default}
+#trace{position:absolute;top:50%;left:50%;pointer-events:none;max-width:none;max-height:none;transform-origin:center;object-fit:fill;user-select:none}
+#imageFrame{position:absolute;z-index:6;border:2px dashed #e8c77e;box-shadow:0 0 0 1px #000a;cursor:move;touch-action:none}
+#imageFrame[hidden]{display:none}
+.handle{width:14px;height:14px;position:absolute;border:2px solid #302a20;background:#e8c77e;border-radius:3px;padding:0;min-width:0;transform:translate(-50%,-50%);touch-action:none}
+.handle[data-corner="nw"]{left:7px;top:7px;cursor:nwse-resize}.handle[data-corner="ne"]{left:calc(100% - 7px);top:7px;cursor:nesw-resize}.handle[data-corner="sw"]{left:7px;top:calc(100% - 7px);cursor:nesw-resize}.handle[data-corner="se"]{left:calc(100% - 7px);top:calc(100% - 7px);cursor:nwse-resize}
+.tools{display:flex;gap:5px;flex-wrap:wrap}.tools button{font-size:13px}.tools button[aria-pressed="true"]{background:var(--accent);color:var(--accent-dark);border-color:var(--accent);font-weight:700}
+#manualControls[hidden],#customSize[hidden]{display:none}
+#imageCSS{height:156px}
+#grid,#markers,#cross{position:absolute;inset:0;pointer-events:none}
+#grid{background-image:linear-gradient(to right,#78e6f54d 1px,transparent 1px),linear-gradient(to bottom,#78e6f54d 1px,transparent 1px);background-size:5% 5%;}
+#cross{display:none;z-index:3;background-image:linear-gradient(to right,transparent calc(var(--cx) - .5px),#74dbe9a0 calc(var(--cx) - .5px),#74dbe9a0 calc(var(--cx) + .5px),transparent calc(var(--cx) + .5px)),linear-gradient(to bottom,transparent calc(var(--cy) - .5px),#74dbe9a0 calc(var(--cy) - .5px),#74dbe9a0 calc(var(--cy) + .5px),transparent calc(var(--cy) + .5px))}
+#cssPreview{position:absolute;inset:0;z-index:4;pointer-events:none;overflow:hidden;contain:strict}
+#cssPreview[hidden]{display:none}
+#cssPreviewHost{position:absolute;inset:0;pointer-events:none}
+#page.custom-label-preview .marker{background:transparent;border-color:transparent;color:transparent;box-shadow:none;border-radius:3px}
+#markers{z-index:5}.marker{position:absolute;display:flex;justify-content:center;align-items:center;padding:0;min-width:0;border:2px solid #111;border-radius:50%;background:#fff;color:#111;font:700 14px/1 Georgia,serif;pointer-events:auto;cursor:grab;touch-action:none;box-shadow:0 1px 5px #0009}
+.marker.selected{outline:2px solid var(--cyan);outline-offset:2px}.marker:active{cursor:grabbing}
+.side{display:flex;flex-direction:column;gap:12px}.section{padding:12px 14px}.section+.section{border-top:1px solid var(--border)}
+h2{font-size:14px;margin:0 0 10px}label{font-size:12px;color:var(--muted);display:block;margin-bottom:4px}
+button,input,select,textarea{font:inherit;color:var(--text);border:1px solid #49555a;border-radius:6px;background:var(--input);padding:8px 10px;min-width:0}
+button{cursor:pointer;white-space:nowrap}button:hover{border-color:var(--accent)}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}button:disabled{opacity:.4;cursor:default}
+.primary{background:var(--accent);color:var(--accent-dark);border-color:var(--accent);font-weight:700}
+.row{display:flex;gap:8px;align-items:center}.row>*{min-width:0}.grow{flex:1}.stack{display:flex;flex-direction:column;gap:9px}.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}input[type="text"],input[type="number"],select{width:100%}input[type="checkbox"]{accent-color:var(--accent)}input[type="range"]{width:100%;accent-color:var(--accent);padding:0}
+.check{display:flex;align-items:center;gap:6px;margin:0;color:var(--text)}.file-btn{display:inline-flex;align-items:center;justify-content:center;border:1px solid #49555a;background:var(--input);border-radius:6px;padding:8px 10px;color:var(--text);cursor:pointer;margin:0;font-size:14px}.file-btn:hover{border-color:var(--accent)}#file{position:absolute;width:1px;height:1px;opacity:0}
+#coords{font-variant-numeric:tabular-nums;color:var(--accent);font:600 12px/1.4 ui-monospace,monospace}
+.list{max-height:178px;overflow:auto;display:flex;flex-direction:column;gap:4px}.entry{display:grid;grid-template-columns:32px 1fr 1fr;gap:6px;align-items:center;text-align:left;padding:6px 9px;font:12px ui-monospace,monospace}.entry.selected{border-color:var(--cyan);background:#263c43}
+.empty{padding:10px 0;color:var(--muted);font-size:12px;text-align:center}
+textarea{width:100%;height:158px;resize:vertical;font:12px/1.5 ui-monospace,SFMono-Regular,monospace;white-space:pre;overflow:auto}
+#status{font-size:12px;color:var(--accent);min-height:18px;margin-top:5px}#sourceName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}details{margin-top:10px;color:var(--muted);font-size:12px}summary{cursor:pointer;color:var(--text)}
+@media(max-width:800px){main{grid-template-columns:1fr;padding:10px}.canvas-scroll{max-height:none;padding:10px}header{padding:12px 15px} .side{display:block}.side .panel+.panel{margin-top:12px}}
+</style>
+</head>
+<body>
+<header><div><h1>Homebrewery Map Label Picker</h1><p>Position a full-page or partial-page trace, then copy page-relative labels straight into your brew.</p></div><span class="muted">Local tool · images stay in your browser</span></header>
+<main>
+<section class="work">
+<div class="toolbar"><div><strong>Map preview</strong><div id="sourceName" class="muted">No trace image loaded</div></div><div class="tools" role="group" aria-label="Editing mode"><button type="button" id="labelTool" aria-pressed="true">Place labels</button><button type="button" id="moveTool" aria-pressed="false">Move / resize image</button></div><div id="coords">left: — &nbsp; top: —</div></div>
+<div class="canvas-scroll"><div id="page" class="no-trace" aria-label="Map page. Click to place a label. Drag existing labels to move them."><img id="trace" alt="Map trace image" draggable="false" hidden><div id="emptyTrace">Choose a map or screenshot to begin.</div><div id="grid"></div><div id="cross"></div><div id="cssPreview" hidden inert aria-hidden="true"><div id="cssPreviewHost"></div></div><div id="markers"></div><div id="imageFrame" hidden aria-label="Drag to move the trace image"><button class="handle" type="button" data-corner="nw" aria-label="Resize from top left"></button><button class="handle" type="button" data-corner="ne" aria-label="Resize from top right"></button><button class="handle" type="button" data-corner="sw" aria-label="Resize from bottom left"></button><button class="handle" type="button" data-corner="se" aria-label="Resize from bottom right"></button></div></div></div>
+<div class="toolbar"><label class="check"><input id="showGrid" type="checkbox" checked> Show grid</label><div class="row"><label for="gridStep" style="margin:0">Step</label><select id="gridStep" aria-label="Grid spacing"><option value="5">5%</option><option value="10">10%</option><option value="2">2%</option></select></div><div class="row"><label for="zoom" style="margin:0">Zoom</label><input id="zoom" type="range" min="75" max="180" step="5" value="100" style="width:90px"><span id="zoomVal" class="muted">100%</span></div></div>
+</section>
+<aside class="side">
+<div class="panel">
+<div class="section"><h2>Trace image</h2><div class="stack">
+<div class="row"><label class="file-btn grow" for="file">Choose map or screenshot</label><input type="file" id="file" accept="image/*"></div>
+<div class="row"><input class="grow" type="text" id="url" placeholder="Or paste an image URL" aria-label="Image URL"><button id="loadURL">Load</button></div>
+<div class="two"><div><label for="paper">Page size</label><select id="paper"><option value="letter">US Letter</option><option value="a4">A4</option><option value="a3">A3</option><option value="a5">A5</option><option value="legal">US Legal</option><option value="tabloid">US Tabloid</option><option value="custom">Custom dimensions</option><option value="image">Trace image ratio</option></select></div><div><label for="orientation">Orientation</label><select id="orientation"><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></div></div>
+<div id="customSize" class="two" hidden><div><label for="customW">Page width (mm)</label><input type="number" id="customW" min="20" max="2000" step="0.1" value="210"></div><div><label for="customH">Page height (mm)</label><input type="number" id="customH" min="20" max="2000" step="0.1" value="297"></div></div>
+<div class="two"><div><label for="placement">Image placement</label><select id="placement"><option value="full">Full page</option><option value="manual">Part page (manual)</option></select></div><div><label for="fit">Full-page image fit</label><select id="fit"><option value="contain">Contain</option><option value="native">Contain (no upscale)</option><option value="cover">Cover</option></select></div></div>
+<div><label for="mapRotation">Map image rotation</label><select id="mapRotation"><option value="0">0° — already oriented</option><option value="90">90° clockwise</option><option value="180">180°</option><option value="270">270° anticlockwise</option></select></div>
+<div id="manualControls" class="stack" hidden>
+<div class="two"><div><label for="imageLeft">Image left (%)</label><input type="number" id="imageLeft" min="-500" max="500" step="0.1"></div><div><label for="imageTop">Image top (%)</label><input type="number" id="imageTop" min="-500" max="500" step="0.1"></div></div>
+<div class="two"><div><label for="imageWidth">Visible width (%)</label><input type="number" id="imageWidth" min="2" max="300" step="0.1"></div><div><label for="imageHeight">Visible height (%)</label><input id="imageHeight" type="number" readonly></div></div>
+<div class="row"><button id="centerImage" class="grow">Centre image</button><button id="fitImage" class="grow">Fit to page</button></div>
+<div class="muted">Drag the image or its corner handles. Width is relative to the page width; height adjusts proportionally. Switch to Place labels when ready. Existing labels stay fixed on the page.</div>
+<details><summary>Image placement CSS</summary><p>Use this separate class on the image (without fullPageImage), for example <code>{partialMapImage}</code>. Rename the class for different placements.</p><textarea id="imageCSS" readonly spellcheck="false" aria-label="Image placement CSS"></textarea><button id="copyImageCSS" style="margin-top:6px">Copy image CSS</button></details>
+</div>
+<div class="muted">Match your brew’s page size, orientation and map rotation. A screenshot of just the rendered Homebrewery page is ideal for full-page tracing.</div>
+</div></div>
+<div class="section"><h2>New label</h2><div class="two"><div><label for="nextLabel">Next label</label><input type="text" id="nextLabel" value="1" maxlength="5"></div><div><label for="labelRotation">Label rotation</label><select id="labelRotation"><option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270" selected>270°</option></select></div></div><div class="row" style="margin-top:9px;justify-content:space-between"><label class="check"><input type="checkbox" id="auto" checked> Auto-number</label><div class="row"><label for="precision" style="margin:0">Decimals</label><select id="precision"><option value="1" selected>1</option><option value="2">2</option><option value="0">0</option></select></div></div><p class="muted" style="margin-bottom:0">Click a point to place a label. Drag to reposition it.</p></div>
+<div class="section"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h2 style="margin:0">Placed labels <span id="count" class="muted">(0)</span></h2><button id="clear" disabled>Clear all</button></div><div id="list" class="list"></div>
+<div id="edit" hidden style="margin-top:10px"><label>Selected label</label><div class="row"><input id="editLabel" type="text" maxlength="5" style="flex:1" aria-label="Selected label text"><button id="remove">Delete</button></div><div class="two" style="margin-top:8px"><div><label for="editX">Left (%)</label><input type="number" id="editX" min="0" max="100" step="0.1"></div><div><label for="editY">Top (%)</label><input type="number" id="editY" min="0" max="100" step="0.1"></div></div><div style="margin-top:8px"><label for="editRotation">Selected rotation</label><select id="editRotation"><option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select></div></div>
+</div>
+</div>
+<div class="panel"><div class="section"><h2>Homebrewery markup</h2><textarea id="output" readonly spellcheck="false" aria-label="Generated Homebrewery markup" placeholder="Click the map to generate your labels…"></textarea><div class="row" style="margin-top:8px"><button class="primary grow" id="copy" disabled>Copy all labels</button><button id="copySelected" disabled>Copy selected</button></div><div id="status" role="status" aria-live="polite"></div><details><summary>Required CSS</summary><p>Edit the CSS to match your Homebrewery styling, then save or copy it. Use the .label class for any shape and .letter for the text. Keep the positioning and rotation rules compatible with the generated labels.</p><textarea id="css" style="height:240px" spellcheck="false" aria-label="Editable required CSS">.page .label {
+  position: absolute;
+  width: 30px;
+  height: 30px;
+  border: 2px solid black;
+  border-radius: 50%;
+  background: white;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: translate(-50%, -50%);
+  z-index: 4;
+}
+.page .label.rotate90 {
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+.page .label.rotate180 {
+  transform: translate(-50%, -50%) rotate(180deg);
+}
+.page .label.rotate270 {
+  transform: translate(-50%, -50%) rotate(270deg);
+}
+.page .letter {
+  text-align: center;
+  font-size: 21px;
+  font-weight: bold;
+  line-height: 1;
+  color: white;
+  -webkit-text-stroke: 2px black;
+  z-index: 5;
+}</textarea>
+<label class="check" style="margin-top:8px"><input type="checkbox" id="applyCSS" checked> Apply CSS to map preview</label>
+<div id="previewStatus" class="muted" role="status" aria-live="polite" style="margin-top:4px"></div>
+<div class="row" style="margin-top:8px;flex-wrap:wrap"><button id="saveCSS" class="primary grow">Save CSS</button><button id="copyCSS" class="grow">Copy CSS</button><button id="resetCSS">Restore default</button></div>
+<div class="row" style="margin-top:8px;flex-wrap:wrap"><button id="importCSS" class="grow">Import CSS</button><button id="downloadCSS" class="grow">Download CSS</button><input type="file" id="cssFile" accept=".css,.txt,text/css,text/plain" hidden></div>
+<div id="cssStatus" role="status" aria-live="polite" class="muted" style="margin-top:8px;min-height:18px"></div>
+<p class="muted">Saved CSS is remembered in this browser where local storage is available. Download a CSS backup before moving or replacing this HTML file. The preview applies your marker CSS in an isolated layer. Keep the centring and rotation rules in your CSS for matching Homebrewery positions. Turn off the preview if custom styling hides a label.</p></details></div></div>
+</aside>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const page=$("page"),trace=$("trace"),markers=$("markers");
+let labels=[],selected=null,nextId=1,drag=null,sourceObjectURL=null;
+let tool="labels",manual={cx:50,cy:50,width:60},loadSequence=0,customPreview=null;
+const clamp=n=>Math.min(100,Math.max(0,n));
+const round=n=>Number(clamp(n).toFixed(2));
+const format=n=>Number(n.toFixed(Number($("precision").value))).toString();
+const safeLabel=s=>String(s).replace(/[{}\r\n]/g,"").trim().slice(0,5);
+const notify=s=>$("status").textContent=s;
+const bounded=(n,a,b)=>Math.max(a,Math.min(b,n));
+const exact=n=>Number(n.toFixed(3));
+const numeric=(id,fallback)=>{const t=$(id).value.trim();return t!==""&&Number.isFinite(Number(t))?Number(t):fallback;};
+function pageSize(){
+ const choice=$("paper").value,rot=Number($("mapRotation").value),swap=rot%180!==0;
+ const mm=n=>n/25.4*96;
+ const sizes={letter:[816,1056],a4:[mm(210),mm(297)],a3:[mm(297),mm(420)],a5:[mm(148),mm(210)],legal:[816,1344],tabloid:[1056,1632]};
+ if(choice==="image"&&trace.naturalWidth){
+   const w=swap?trace.naturalHeight:trace.naturalWidth,h=swap?trace.naturalWidth:trace.naturalHeight;
+   return [816,816*h/w];
+ }
+ if(choice==="custom")return [mm(bounded(numeric("customW",210),20,2000)),mm(bounded(numeric("customH",297),20,2000))];
+ const d=sizes[choice]||sizes.letter;
+ return $("orientation").value==="landscape"?[d[1],d[0]]:d;
+}
+// Geometry is calculated in the CSS page's own units, never screen coordinates.
+// A 90/270-degree rotation swaps the rendered width and height.
+function imageGeometry(pageW,pageH,iw,ih,rot,placement,fit,m){
+ const swap=rot%180!==0,visibleW=swap?ih:iw,visibleH=swap?iw:ih;
+ if(!(pageW>0&&pageH>0&&iw>0&&ih>0))return null;
+ let scale,cx=50,cy=50;
+ if(placement==="manual"){
+   scale=(pageW*m.width/100)/visibleW;cx=m.cx;cy=m.cy;
+ }else{
+   scale=fit==="cover"?Math.max(pageW/visibleW,pageH/visibleH):Math.min(pageW/visibleW,pageH/visibleH);
+   if(fit==="native")scale=Math.min(scale,1);
+ }
+ const width=visibleW*scale/pageW*100,height=visibleH*scale/pageH*100;
+ return {cx,cy,width,height,left:cx-width/2,top:cy-height/2,cssWidth:iw*scale/pageW*100,cssHeight:ih*scale/pageH*100};
+}
+function currentGeometry(placement=$("placement").value){
+ const [w,h]=pageSize();
+ return imageGeometry(w,h,trace.naturalWidth,trace.naturalHeight,Number($("mapRotation").value),placement,$("fit").value,manual);
+}
+function syncPlacement(g){
+ if(!g)return;
+ for(const [id,n] of [["imageLeft",g.left],["imageTop",g.top],["imageWidth",g.width],["imageHeight",g.height]]){
+   $(id).value=String(exact(n));
+ }
+ $("imageCSS").value=".page img.partialMapImage {\n    position: absolute;\n    left: "+exact(g.cx)+"%;\n    top: "+exact(g.cy)+"%;\n    width: "+exact(g.cssWidth)+"%;\n    height: auto;\n    max-width: none;\n    max-height: none;\n    transform: translate(-50%, -50%) rotate("+$("mapRotation").value+"deg);\n    transform-origin: center;\n    z-index: 1;\n}";
+}
+function layout(){
+ const [w,h]=pageSize();
+ page.style.aspectRatio=w+"/"+h;
+ const p=page.getBoundingClientRect(),r=Number($("mapRotation").value);
+ const isManual=$("placement").value==="manual";
+ const g=currentGeometry();
+ page.classList.toggle("manual",isManual);
+ page.classList.toggle("moving",tool==="image");
+ if(g&&p.width){
+   trace.style.width=g.cssWidth+"%";trace.style.height=g.cssHeight+"%";
+   trace.style.left=g.cx+"%";trace.style.top=g.cy+"%";
+   trace.style.transform="translate(-50%, -50%) rotate("+r+"deg)";
+   const frame=$("imageFrame");
+   frame.style.left=g.left+"%";frame.style.top=g.top+"%";frame.style.width=g.width+"%";frame.style.height=g.height+"%";
+   frame.hidden=!isManual||tool!=="image";
+   if(isManual)syncPlacement(g);
+ }else $("imageFrame").hidden=true;
+ $("manualControls").hidden=!isManual;
+ $("fit").disabled=isManual;
+ $("customSize").hidden=$("paper").value!=="custom";
+ $("orientation").disabled=["custom","image"].includes($("paper").value);
+ $("labelTool").setAttribute("aria-pressed",String(tool==="labels"));
+ $("moveTool").setAttribute("aria-pressed",String(tool==="image"));
+ const scale=p.width/w;
+ for(const el of markers.children){
+   el.style.width=30*scale+"px";el.style.height=30*scale+"px";
+   el.style.fontSize=21*scale+"px";el.style.borderWidth=Math.max(1,2*scale)+"px";
+ }
+ syncCustomPreview();
+}
+function setTool(next){
+ tool=next;
+ if(next==="image"&&$("placement").value!=="manual"){
+   const g=currentGeometry("full");
+   if(g)manual={cx:g.cx,cy:g.cy,width:g.width};
+   $("placement").value="manual";
+ }
+ $("cross").style.display="none";layout();
+}
+function fitManual(){
+ const [w,h]=pageSize(),g=imageGeometry(w,h,trace.naturalWidth,trace.naturalHeight,Number($("mapRotation").value),"full","contain",manual);
+ if(g)manual={cx:50,cy:50,width:g.width};
+ layout();
+}
+$("labelTool").onclick=()=>setTool("labels");
+$("moveTool").onclick=()=>setTool("image");
+$("placement").onchange=()=>{
+ if($("placement").value==="manual"){
+   const g=currentGeometry("full");
+   if(g)manual={cx:g.cx,cy:g.cy,width:g.width};
+   setTool("image");
+ }else setTool("labels");
+};
+$("centerImage").onclick=()=>{manual.cx=50;manual.cy=50;layout();};
+$("fitImage").onclick=fitManual;
+$("imageLeft").onchange=()=>{const g=currentGeometry();if(g)manual.cx=bounded(numeric("imageLeft",g.left)+g.width/2,0,100);layout();};
+$("imageTop").onchange=()=>{const g=currentGeometry();if(g)manual.cy=bounded(numeric("imageTop",g.top)+g.height/2,0,100);layout();};
+$("imageWidth").onchange=()=>{const g=currentGeometry();if(!g)return;const width=bounded(numeric("imageWidth",g.width),2,300);manual.width=width;const next=currentGeometry();manual.cx=bounded(g.left+next.width/2,0,100);manual.cy=bounded(g.top+next.height/2,0,100);layout();};
+function loadImage(url,name){
+ notify("Loading trace image…");
+ const seq=++loadSequence,candidate=new Image();
+ candidate.onload=()=>{
+   if(seq!==loadSequence){if(url.startsWith("blob:"))URL.revokeObjectURL(url);return;}
+   if(sourceObjectURL&&sourceObjectURL!==url){URL.revokeObjectURL(sourceObjectURL);sourceObjectURL=null;}
+   if(url.startsWith("blob:"))sourceObjectURL=url;
+   trace.src=url;$("sourceName").textContent=name;notify("Trace image loaded.");
+ };
+ candidate.onerror=()=>{if(seq===loadSequence)notify("Could not load that image. Try a local image file or direct image URL.");if(url.startsWith("blob:"))URL.revokeObjectURL(url);};
+ candidate.src=url;
+}
+trace.onload=()=>{
+ trace.hidden=false;
+ $("emptyTrace").hidden=true;
+ page.classList.remove("no-trace");
+ layout();
+};
+new ResizeObserver(layout).observe(page);
+$("file").addEventListener("change",e=>{const f=e.target.files[0];if(!f)return;loadImage(URL.createObjectURL(f),f.name);e.target.value="";});
+$("loadURL").onclick=()=>{
+ try{const url=new URL($("url").value.trim());if(!["https:","http:"].includes(url.protocol))throw Error();loadImage(url.href,url.pathname.split("/").pop()||url.hostname);}
+ catch{notify("Enter a direct HTTP or HTTPS image URL.");}
+};
+$("url").addEventListener("keydown",e=>{if(e.key==="Enter")$("loadURL").click()});
+for(const id of ["paper","orientation","fit","mapRotation"])$(id).onchange=layout;
+for(const id of ["customW","customH"])$(id).onchange=()=>{$(id).value=String(bounded(numeric(id,id==="customW"?210:297),20,2000));layout();};
+$("zoom").oninput=()=>{let z=Number($("zoom").value);$("zoomVal").textContent=z+"%";page.style.width="min("+z+"%, "+(700*z/100)+"px)";layout();};
+$("showGrid").onchange=()=>{$("grid").hidden=!$("showGrid").checked;};
+$("gridStep").onchange=()=>{$("grid").style.backgroundSize=$("gridStep").value+"% "+$("gridStep").value+"%";};
+function coord(e){const r=page.getBoundingClientRect();return {x:round((e.clientX-r.left)/r.width*100),y:round((e.clientY-r.top)/r.height*100)};}
+function labelMarkup(l){return "{{label"+(l.rot?",rotate"+l.rot:"")+",left:"+format(l.x)+"%,top:"+format(l.y)+"%\n{{letter "+l.text+"}}\n}}";}
+function setMarker(el,l){el.style.left=l.x+"%";el.style.top=l.y+"%";el.style.transform="translate(-50%, -50%) rotate("+l.rot+"deg)";el.textContent=l.text;el.setAttribute("aria-label","Label "+l.text+", left "+format(l.x)+"%, top "+format(l.y)+"%");}
+function renderMarkers(){
+ markers.replaceChildren();
+ for(const l of labels){let el=document.createElement("button");el.type="button";el.className="marker"+(selected===l.id?" selected":"");el.dataset.id=l.id;setMarker(el,l);markers.append(el);}
+ layout();
+}
+function renderPanel(){
+ const l=labels.find(l=>l.id===selected);
+ $("count").textContent="("+labels.length+")";$("clear").disabled=!labels.length;
+ $("list").replaceChildren();
+ if(!labels.length){let e=document.createElement("div");e.className="empty";e.textContent="No labels placed yet."; $("list").append(e);}
+ for(const a of labels){
+   const e=document.createElement("button");e.className="entry"+(a.id===selected?" selected":"");
+   for(const s of [a.text,"L "+format(a.x)+"%","T "+format(a.y)+"%"]){const t=document.createElement("span");t.textContent=s;e.append(t);}
+   e.onclick=()=>{selected=a.id;render();};$("list").append(e);
+ }
+ $("edit").hidden=!l;
+ if(l){$("editLabel").value=l.text;$("editX").value=format(l.x);$("editY").value=format(l.y);$("editRotation").value=l.rot;}
+ $("output").value=labels.map(labelMarkup).join("\n\n");$("copy").disabled=!labels.length;$("copySelected").disabled=!l;
+}
+function render(){renderMarkers();renderPanel();}
+function add(p){const text=safeLabel($("nextLabel").value);if(!text){notify("Enter a label before placing it.");$("nextLabel").focus();return;}const l={id:nextId++,text,x:p.x,y:p.y,rot:Number($("labelRotation").value)};labels.push(l);selected=l.id;if($("auto").checked&&/^\d+$/.test(text))$("nextLabel").value=String(Number(text)+1);notify("Placed label "+text+".");render();}
+// Resizing uses the opposite corner as an anchor and projects the drag onto
+// the image's diagonal. This keeps the aspect ratio intact at every rotation.
+function resizeFromCorner(g,corner,dx,dy,pageW,pageH){
+ const east=corner.includes("e"),south=corner.includes("s");
+ const sx=east?1:-1,sy=south?1:-1;
+ const ww=g.width*pageW/100,hh=g.height*pageH/100;
+ const factor=bounded(1+(dx*sx*ww+dy*sy*hh)/(ww*ww+hh*hh),2/g.width,300/g.width);
+ const width=g.width*factor,height=g.height*factor;
+ const cx=g.cx+sx*(width-g.width)/2,cy=g.cy+sy*(height-g.height)/2;
+ return {width,cx:bounded(cx,0,100),cy:bounded(cy,0,100)};
+}
+page.addEventListener("pointerdown",e=>{
+ if(e.button!==0)return;
+ if(tool==="image"){
+   const hit=e.target.closest("#imageFrame"),g=currentGeometry();
+   if(!hit||!g)return;
+   e.preventDefault();
+   const p=page.getBoundingClientRect(),corner=e.target.closest(".handle")?.dataset.corner;
+   drag={kind:corner?"resize":"image",pointer:e.pointerId,startX:e.clientX,startY:e.clientY,geometry:g,pageW:p.width,pageH:p.height,corner};
+   page.setPointerCapture(e.pointerId);
+   return;
+ }
+ const target=e.target.closest(".marker");
+ if(target){
+   e.preventDefault();let l=labels.find(a=>a.id===Number(target.dataset.id));selected=l.id;
+   const p=coord(e);drag={kind:"label",id:l.id,pointer:e.pointerId,offsetX:l.x-p.x,offsetY:l.y-p.y};
+   page.setPointerCapture(e.pointerId);for(const el of markers.children)el.classList.toggle("selected",Number(el.dataset.id)===selected);renderPanel();
+ }else{e.preventDefault();add(coord(e));}
+});
+page.addEventListener("pointermove",e=>{
+ const p=coord(e);$("coords").textContent="left: "+format(p.x)+"%   top: "+format(p.y)+"%";
+ if(tool==="labels"){
+   $("cross").style.setProperty("--cx",p.x+"%");$("cross").style.setProperty("--cy",p.y+"%");$("cross").style.display="block";
+ }
+ if(!drag||drag.pointer!==e.pointerId)return;
+ if(drag.kind==="image"||drag.kind==="resize"){
+   const g=drag.geometry,dx=e.clientX-drag.startX,dy=e.clientY-drag.startY;
+   if(drag.kind==="resize")manual=resizeFromCorner(g,drag.corner,dx,dy,drag.pageW,drag.pageH);
+   else manual={width:g.width,cx:bounded(g.cx+dx/drag.pageW*100,0,100),cy:bounded(g.cy+dy/drag.pageH*100,0,100)};
+   layout();return;
+ }
+ const l=labels.find(a=>a.id===drag.id);if(!l)return;
+ l.x=round(p.x+drag.offsetX);l.y=round(p.y+drag.offsetY);
+ const el=markers.querySelector('[data-id="'+l.id+'"]');if(el)setMarker(el,l);
+ syncCustomPreview();
+ $("editX").value=format(l.x);$("editY").value=format(l.y);$("output").value=labels.map(labelMarkup).join("\n\n");
+});
+for(const ev of ["pointerup","pointercancel","lostpointercapture"])page.addEventListener(ev,e=>{if(drag&&drag.pointer===e.pointerId){const kind=drag.kind;drag=null;if(kind==="label")renderPanel();else notify("Image placement updated. Switch to Place labels to add locations.");}});
+page.addEventListener("pointerleave",()=>{$("cross").style.display="none";});
+$("precision").onchange=render;
+function edit(fn){const l=labels.find(l=>l.id===selected);if(l){fn(l);render();}}
+$("editLabel").onchange=()=>edit(l=>{l.text=safeLabel($("editLabel").value)||l.text;});
+$("editX").onchange=()=>{const n=Number($("editX").value);if(Number.isFinite(n))edit(l=>l.x=round(n));};
+$("editY").onchange=()=>{const n=Number($("editY").value);if(Number.isFinite(n))edit(l=>l.y=round(n));};
+$("editRotation").onchange=()=>edit(l=>l.rot=Number($("editRotation").value));
+$("remove").onclick=()=>{labels=labels.filter(l=>l.id!==selected);selected=null;render();notify("Label deleted.");};
+$("clear").onclick=()=>{if(labels.length&&!confirm("Clear all "+labels.length+" labels?"))return;labels=[];selected=null;nextId=1;$("nextLabel").value="1";render();notify("All labels cleared. Next label reset to 1.");};
+async function copy(text,source=$("output")){
+ try{if(!navigator.clipboard||!window.isSecureContext)throw Error();await navigator.clipboard.writeText(text);}
+ catch{
+   const t=document.createElement("textarea");t.value=text;t.style.position="fixed";t.style.top="-9999px";document.body.append(t);t.select();
+   let ok=false;try{ok=document.execCommand("copy");}catch{}finally{t.remove();}
+   if(!ok){notify("Clipboard unavailable. Copy the selected text manually.");source.focus();source.select();return false;}
+ }
+ notify("Copied to clipboard.");return true;
+}
+$("copy").onclick=()=>copy($("output").value);
+$("copySelected").onclick=()=>{const l=labels.find(l=>l.id===selected);if(l)copy(labelMarkup(l));};
+$("copyImageCSS").onclick=()=>copy($("imageCSS").value,$("imageCSS"));
+// User CSS is deliberately stored and copied as text, not applied to the tool.
+// Use a stable key so newer picker versions can read the same custom CSS.
+const LEGACY_CSS_STORAGE_KEY="homebrewery-map-label-picker.required-css.v1";
+const CSS_STORAGE_KEY="homebrewery-map-label-picker.required-css.v2";
+const CSS_PREVIEW_KEY="homebrewery-map-label-picker.preview-css.v1";
+const cssEditor=$("css"),DEFAULT_CSS=cssEditor.defaultValue;
+// Convert exact legacy class tokens in CSS rule preludes. Leave quoted values,
+// comments, URLs, declaration values and similarly named classes untouched.
+function migrateLegacyCSS(css){
+ let alreadyLabel=false;
+ const rewrite=prelude=>prelude.replace(/\/\*[\s\S]*?(?:\*\/|$)|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\\[\s\S]|\.(?:circle|label)(?![\w\u0080-\uFFFF\\-])/g,m=>{if(m===".label")alreadyLabel=true;return m===".circle"?".label":m;});
+ let out="",start=0,quote="",comment=false,parens=0,brackets=0;
+ for(let i=0;i<css.length;i++){
+   const ch=css[i],next=css[i+1];
+   if(comment){if(ch==="*"&&next==="/"){comment=false;i++;}continue;}
+   if(quote){if(ch==="\\"){i++;continue;}if(ch===quote)quote="";continue;}
+   if(ch==="/"&&next==="*"){comment=true;i++;continue;}
+   if(ch==="\""||ch==="'"){quote=ch;continue;}
+   if(ch==="\\"){i++;continue;}
+   if(ch==="("){parens++;continue;}if(ch===")"){parens=Math.max(0,parens-1);continue;}
+   if(ch==="["){brackets++;continue;}if(ch==="]"){brackets=Math.max(0,brackets-1);continue;}
+   if(parens||brackets)continue;
+   if(ch==="{"){
+     const prelude=css.slice(start,i);
+     const trimmed=prelude.replace(/\/\*[\s\S]*?\*\//g,"").trim();
+     out+=(trimmed.startsWith("--")?prelude:rewrite(prelude))+"{";start=i+1;
+   }else if(ch===";"||ch==="}"){out+=css.slice(start,i+1);start=i+1;}
+ }
+ // A stylesheet already using .label may intentionally keep .circle as a
+ // backwards-compatible alias. Preserve it exactly.
+ return alreadyLabel?css:out+css.slice(start);
+}
+function normalizeEditorCSS(){
+ const converted=migrateLegacyCSS(cssEditor.value);
+ const changed=converted!==cssEditor.value;
+ if(changed){cssEditor.value=converted;syncCustomPreview();}
+ return changed;
+}
+let savedCSS=DEFAULT_CSS,cssStorageAvailable=true;
+// Each visual marker is rendered at the real Homebrewery page size inside a
+// shadow root, scaled as a group. Separate transparent buttons handle input.
+// User CSS cannot select controls in the surrounding document.
+function initCustomPreview(){
+ const host=$("cssPreviewHost");
+ if(typeof host.attachShadow!=="function"){
+   $("applyCSS").checked=false;$("applyCSS").disabled=true;
+   $("previewStatus").textContent="Custom CSS preview is not supported in this browser.";
+   return;
+ }
+ try{
+   const root=host.attachShadow({mode:"open"});
+   const base=document.createElement("style");
+   base.textContent=`
+     .page { font: 14px Georgia, serif; color: black; }
+     .page .label { position: absolute; transform: translate(-50%, -50%); }
+     .page .label.rotate90 { transform: translate(-50%, -50%) rotate(90deg); }
+     .page .label.rotate180 { transform: translate(-50%, -50%) rotate(180deg); }
+     .page .label.rotate270 { transform: translate(-50%, -50%) rotate(270deg); }
+   `;
+   const custom=document.createElement("style");
+   const scaleStage=document.createElement("div");
+   const sheet=document.createElement("div");sheet.className="page";
+   scaleStage.append(sheet);root.append(base,custom,scaleStage);
+   function fixed(el,styles){for(const [key,value] of Object.entries(styles))el.style.setProperty(key,value,"important");}
+   fixed(scaleStage,{position:"absolute",left:"0",top:"0",margin:"0",padding:"0",border:"0","transform-origin":"0 0","box-sizing":"border-box",display:"block",background:"transparent"});
+   fixed(sheet,{position:"relative",display:"block",width:"100%",height:"100%",margin:"0",padding:"0",border:"0","box-sizing":"border-box",background:"transparent",transform:"none",overflow:"visible"});
+   customPreview={root,custom,scaleStage,sheet,items:new Map(),applied:null};
+   try{const setting=localStorage.getItem(CSS_PREVIEW_KEY);if(setting!==null)$("applyCSS").checked=setting==="true";}catch{}
+   $("previewStatus").textContent=$("applyCSS").checked?"Custom CSS preview is on.":"Using the built-in label style.";
+ }catch{
+   $("applyCSS").checked=false;$("applyCSS").disabled=true;
+   $("previewStatus").textContent="Custom CSS preview could not be initialized.";
+ }
+}
+function syncCustomPreview(){
+ if(!customPreview)return;
+ const active=$("applyCSS").checked;
+ $("cssPreview").hidden=!active;
+ page.classList.toggle("custom-label-preview",active);
+ if(!active)return;
+ const [w,h]=pageSize(),rect=page.getBoundingClientRect();
+ if(!(w>0&&h>0&&rect.width>0&&rect.height>0))return;
+ const scale=rect.width/w,p=customPreview;
+ p.scaleStage.style.setProperty("width",w+"px","important");
+ p.scaleStage.style.setProperty("height",h+"px","important");
+ p.scaleStage.style.setProperty("transform","scale("+scale+")","important");
+ const previewCSS=migrateLegacyCSS(cssEditor.value);
+ if(p.applied!==previewCSS){
+   // Assigning textContent parses this only as CSS, never as HTML.
+   p.custom.textContent=previewCSS;p.applied=previewCSS;
+ }
+ const alive=new Set(labels.map(l=>l.id));
+ for(const [id,item] of p.items){if(!alive.has(id)){item.label.remove();p.items.delete(id);}}
+ for(const l of labels){
+   let item=p.items.get(l.id);
+   if(!item){
+     const label=document.createElement("div"),letter=document.createElement("span");
+     label.className="label block";letter.className="letter";
+     label.append(letter);p.sheet.append(label);item={label,letter};p.items.set(l.id,item);
+   }
+   const {label,letter}=item;
+   label.className="label block"+(l.rot?" rotate"+l.rot:"");
+   // The position is owned by the picker and is identical to the exported
+   // inline Homebrewery left/top coordinates. Visual transforms remain CSS-driven.
+   label.style.setProperty("position","absolute","important");
+   label.style.setProperty("left",l.x+"%","important");
+   label.style.setProperty("top",l.y+"%","important");
+   letter.textContent=l.text;
+ }
+ // Follow the rendered marker's visual box (even if it is rotated or large).
+ // If CSS makes the marker invisible/zero-sized, keep an ordinary hit target
+ // at its stored point so it remains editable.
+ for(const el of markers.children){
+   const l=labels.find(a=>a.id===Number(el.dataset.id));if(!l)continue;
+   const item=p.items.get(l.id),b=item?.label.getBoundingClientRect();
+   let x=l.x,y=l.y,bw=30*scale,bh=30*scale;
+   if(b&&b.width>0&&b.height>0&&Number.isFinite(b.left)&&Number.isFinite(b.top)){
+     x=(b.left+b.width/2-rect.left)/rect.width*100;
+     y=(b.top+b.height/2-rect.top)/rect.height*100;
+     bw=Math.max(12,Math.min(rect.width,b.width));
+     bh=Math.max(12,Math.min(rect.height,b.height));
+     // Recover the hit target at the stored point if the custom box is
+     // completely outside the preview.
+     if(x+bw/rect.width*50<0||x-bw/rect.width*50>100||y+bh/rect.height*50<0||y-bh/rect.height*50>100){
+       x=l.x;y=l.y;bw=30*scale;bh=30*scale;
+     }
+   }
+   el.style.left=x+"%";el.style.top=y+"%";el.style.width=bw+"px";el.style.height=bh+"px";
+   el.style.transform="translate(-50%, -50%)";
+ }
+}
+$("applyCSS").onchange=()=>{
+ const enabled=$("applyCSS").checked;
+ try{localStorage.setItem(CSS_PREVIEW_KEY,String(enabled));}catch{}
+ $("previewStatus").textContent=enabled?"Custom CSS preview is on.":"Using the built-in label style.";
+ // Recreate the normal hit targets whenever switching modes.
+ renderMarkers();
+};
+
+function cssNotice(text){$("cssStatus").textContent=text;}
+function loadSavedCSS(){
+ try{
+   const current=localStorage.getItem(CSS_STORAGE_KEY);
+   const legacy=current===null?localStorage.getItem(LEGACY_CSS_STORAGE_KEY):null;
+   const stored=current!==null?current:legacy;
+   cssStorageAvailable=true;
+   if(stored===null){cssEditor.value=DEFAULT_CSS;savedCSS=DEFAULT_CSS;cssNotice("Using the default CSS.");return;}
+   const migrated=migrateLegacyCSS(stored);
+   cssEditor.value=migrated;savedCSS=migrated;
+   if(legacy!==null||migrated!==stored){
+     try{
+       // Leave the original v1 key alone, so older downloaded copies still work.
+       localStorage.setItem(CSS_STORAGE_KEY,migrated);
+       cssNotice(migrated!==stored?"Saved CSS loaded; legacy .circle selectors converted to .label.":"Saved CSS loaded.");
+     }catch{
+       savedCSS=stored;cssStorageAvailable=false;
+       cssNotice("Saved CSS loaded, but the migration could not be saved. Download a CSS backup.");
+     }
+   }else cssNotice("Saved CSS loaded.");
+ }catch{
+   cssStorageAvailable=false;cssEditor.value=DEFAULT_CSS;savedCSS=DEFAULT_CSS;
+   cssNotice("Browser storage unavailable. Use Download CSS to keep a backup.");
+ }
+}
+function saveCustomCSS(message="Custom CSS saved in this browser."){
+ const converted=normalizeEditorCSS();
+ if(converted)message="Custom CSS saved; legacy .circle selectors converted to .label.";
+ try{
+   localStorage.setItem(CSS_STORAGE_KEY,cssEditor.value);
+   savedCSS=cssEditor.value;cssStorageAvailable=true;cssNotice(message);return true;
+ }catch{
+   cssStorageAvailable=false;cssNotice("Browser could not save CSS. Download a CSS backup to keep your changes.");return false;
+ }
+}
+function cssEdited(){
+ cssNotice(cssEditor.value===savedCSS?(cssStorageAvailable?"No unsaved changes.":"Browser storage unavailable. Download CSS to keep a backup."):"Unsaved CSS changes — click Save CSS or Download CSS.");
+ syncCustomPreview();
+}
+cssEditor.addEventListener("input",cssEdited);
+$("saveCSS").onclick=()=>saveCustomCSS();
+$("copyCSS").onclick=async()=>{const converted=normalizeEditorCSS();const ok=await copy(cssEditor.value,cssEditor);cssNotice(ok?(converted?"CSS copied; legacy .circle selectors converted to .label.":"Current CSS copied to clipboard."):"Copy the selected CSS manually.");};
+$("resetCSS").onclick=()=>{
+ if(cssEditor.value!==DEFAULT_CSS&&!confirm("Restore the original CSS? This replaces your current custom CSS."))return;
+ cssEditor.value=DEFAULT_CSS;saveCustomCSS("Default CSS restored and saved.");syncCustomPreview();
+};
+$("downloadCSS").onclick=()=>{
+ normalizeEditorCSS();
+ const blob=new Blob([cssEditor.value],{type:"text/css;charset=utf-8"});
+ const url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download="homebrewery-map-labels.css";document.body.append(a);
+ a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ cssNotice("CSS backup download started. Import it into another copy of the picker if needed.");
+};
+$("importCSS").onclick=()=>$("cssFile").click();
+$("cssFile").addEventListener("change",async e=>{
+ const file=e.target.files[0];e.target.value="";if(!file)return;
+ if(cssEditor.value!==savedCSS&&!confirm("Replace your unsaved CSS changes with the imported file?"))return;
+ try{
+   const imported=await file.text();
+   cssEditor.value=migrateLegacyCSS(imported);
+   cssNotice(cssEditor.value!==imported?"CSS imported; legacy .circle selectors converted to .label. Click Save CSS.":"CSS imported. Click Save CSS to remember it in this browser.");syncCustomPreview();
+ }catch{cssNotice("Could not read the CSS file. Try importing it again.");}
+});
+loadSavedCSS();
+initCustomPreview();
+render();
+</script>
+</body>
+</html>

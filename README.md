@@ -71,7 +71,7 @@ The `.label` class is intentionally generic: you can create circles, rectangles,
 | **Download CSS** | Downloads a backup named `homebrewery-map-labels.css`. |
 | **Import CSS** | Loads a `.css` or `.txt` file into the editor. Click **Save CSS** to retain it. |
 
-Older stylesheets using only the legacy `.circle` class are migrated to the generic `.label` class when loaded, imported, saved or exported. Stylesheets already using `.label` are preserved to allow backwards-compatible aliases.
+A status line shows unsaved changes. If browser storage is unavailable, download a backup.
 
 ### Preview behaviour
 

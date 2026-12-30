@@ -1,35 +1,42 @@
 # Homebrewery Map Label Picker
 
-A single-file browser tool for placing labels on a map and generating page-relative [Homebrewery](https://homebrewery.naturalcrit.com/) markup (`{{label,...}}`) to paste into your brew.
+**[Open the Homebrewery Map Label Picker](https://telboy007.github.io/homebrewery-map-label-tool/)**
 
-Images stay in your browser. Nothing is uploaded, and there is no build step or dependency.
+A free-standing, single-file browser tool for placing labels on maps, illustrations and screenshots and generating page-relative [Homebrewery](https://homebrewery.naturalcrit.com/) markup (`{{label,...}}`) to paste into your brew.
+
+Use it for full-page maps or images that occupy only part of a Homebrewery page. Bring your own trace image; the tool starts with a blank page and does not bundle a sample map.
+
+Local image files are processed in your browser and are not uploaded to a server by the tool. There is no account, build step or external JavaScript dependency.
 
 ![Map preview with numbered labels placed on a trace image](media/map-and-labels.png)
-Public domain map used: https://dicegrimorium.com/snowy-fortress-checkpoint-dnd-battle-map/
 
-## Usage
+Example map shown in the documentation: [Snowy Fortress Checkpoint — Dice Grimorium](https://dicegrimorium.com/snowy-fortress-checkpoint-dnd-battle-map/).
 
-1. Open `map-label-picker.html` in any modern browser.
-2. In the **Trace image** panel, load a map with **Choose map or screenshot** (local file) or by pasting an image URL and clicking **Load**.
-3. Set the **Page size**: US Letter, A4, A3, A5, US Legal, US Tabloid, or Custom (width/height in mm).
+## Getting started
+
+1. Open the [live tool on GitHub Pages](https://telboy007.github.io/homebrewery-map-label-tool/). Alternatively, download [`index.html`](index.html) and open it in a modern browser.
+2. In **Trace image**, choose a local map or screenshot using **Choose map or screenshot**, or enter a direct image URL and click **Load**. For the most accurate alignment, use a screenshot of just the rendered Homebrewery page.
+3. Match your brew's **Page size** and **Orientation**. US Letter, A4, A3, A5, US Legal, US Tabloid, custom dimensions (mm), and **Trace image ratio** are supported. The named paper sizes offer portrait and landscape orientations.
 4. Choose **Image placement**:
-   - **Full page**: choose a fit mode (e.g. Contain).
-   - **Part page (manual)**: drag the image or its corner handles in image-move mode, or type exact left/top/width values. **Centre image** and **Fit to page** reset the position.
-5. Set **Map image rotation** (0, 90, 180 or 270 degrees) if the source image needs turning.
-6. Switch to **Place labels** and click the page to drop a label. Drag labels to reposition them.
-7. Copy the generated markup into your Homebrewery document, and the CSS into a `<style>` block.
+   - **Full page**: select **Contain** (show the whole image), **Contain (no upscale)** (also limits enlargement), or **Cover** (fill the page, cropping as needed).
+   - **Part page (manual)**: use **Move / resize image** to drag and resize the image, or enter its position and width numerically. See [Partial-page images](#partial-page-images).
+5. Set **Map image rotation** if the source image needs turning (0°, 90°, 180° or 270°). This is independent of the label rotation.
+6. Switch to **Place labels**, choose your next label and its rotation, then click the page. Drag existing labels to reposition them.
+7. Click **Copy all labels** or **Copy selected** and paste the generated markup into your brew. Expand **Required CSS**, then use **Copy CSS** to copy the matching styles into your Homebrewery Style editor or an appropriate `<style>` block.
 
 ## Features
 
-- Click-to-place labels with optional auto-numbering and a configurable next label (up to 5 characters).
-- Per-label rotation (0, 90, 180, 270 degrees; default 270).
-- Drag labels, or edit the selected label's text, left %, top % and rotation numerically.
-- Delete one label, or **Clear all** (resets numbering to 1).
-- Live cursor coordinates and crosshair, plus an optional grid (2%, 5% or 10% steps).
-- Adjustable output precision (decimal places).
-- Editable label CSS with a live preview on the map.
-- Copy buttons for all labels, the selected label, the label CSS and the image placement CSS.
-- Positions are percentages of the page, not screen pixels, so they stay accurate at any zoom.
+- Click-to-place labels with optional numeric auto-increment and configurable label text (up to five characters).
+- Individual label rotation (0°, 90°, 180° or 270°; default 270°).
+- Drag labels or edit a selected label's text, left %, top % and rotation.
+- Delete individual labels, or **Clear all** to remove every label and reset the next label to 1.
+- Live cursor coordinates and crosshair, optional grid spacing (2%, 5% or 10%) and adjustable zoom.
+- Fixed-position editing-mode buttons that remain stable as the cursor coordinates change.
+- Adjustable output precision (0, 1 or 2 decimal places).
+- Editable label CSS with a live, isolated preview on the map.
+- Save, import, download, restore and copy custom label CSS.
+- Generated image-placement CSS for partial-page images.
+- Page-relative percentage coordinates, independent of the preview zoom or scroll position.
 
 ## Generated output
 
@@ -41,40 +48,66 @@ Each label is emitted as Homebrewery markup:
 }}
 ```
 
-The `rotateN` class is omitted when rotation is 0.
+The `rotateN` class is omitted when rotation is 0°. The coordinates are percentages of the entire Homebrewery page, not percentages of the trace image. With the default CSS, the marker is centred on that point.
 
 ![Generated Homebrewery markup and the editable Required CSS panel](media/markdown-and-css.png)
 
 ## Required CSS
 
-Expand **Required CSS** in the tool. The textarea is editable, so you can adapt the styling to your own Homebrewery theme. The default defines:
+Expand **Required CSS** to edit the styles used for the preview and exported markup. The default defines:
 
-- `.page .label`: a 30px white circle with a 2px black border, absolutely positioned and centred on its coordinates
-- `.page .label.rotate90`, `.rotate180`, `.rotate270`: rotation variants
-- `.page .letter`: bold 21px text, white with a black text stroke
+- `.page .label`: a 30px white circle with a 2px black border, positioned absolutely and centred at its coordinates.
+- `.page .label.rotate90`, `.page .label.rotate180` and `.page .label.rotate270`: rotation variants that preserve centring.
+- `.page .letter`: bold 21px text, white with a black text stroke.
 
-Keep the positioning and class names compatible with the generated markup.
+The `.label` class is intentionally generic: you can create circles, rectangles, squares or other shapes, and change their size, colours, borders and text. Keep the class names, positioning and centring/rotation rules compatible with the generated markup.
 
 | Control | What it does |
 | --- | --- |
-| **Apply CSS to map preview** | Draws the labels on the map using your CSS (on by default, and the setting is remembered). Turn it off to use the built-in style. |
-| **Save CSS** | Saves your CSS in this browser (localStorage) so it is restored next time. |
-| **Copy CSS** | Copies the current CSS to paste into a `<style>` block in your brew. |
-| **Restore default** | Replaces your CSS with the original (asks for confirmation). |
-| **Download CSS** | Saves the CSS as `homebrewery-map-labels.css` as a backup. |
-| **Import CSS** | Loads a `.css` or `.txt` file into the editor. Click **Save CSS** to keep it. |
+| **Apply CSS to map preview** | Displays labels using the CSS in the editor, including unsaved changes. On by default; the setting is remembered where browser storage is available. Turn it off to use the built-in marker style. |
+| **Save CSS** | Saves your CSS in this browser using localStorage so it can be restored next time. |
+| **Copy CSS** | Copies the current CSS for use in your brew. |
+| **Restore default** | Restores and saves the original CSS, asking for confirmation if the editor has been changed. |
+| **Download CSS** | Downloads a backup named `homebrewery-map-labels.css`. |
+| **Import CSS** | Loads a `.css` or `.txt` file into the editor. Click **Save CSS** to retain it. |
 
-A status line shows unsaved changes. If browser storage is unavailable, use **Download CSS** to keep a backup.
+Older stylesheets using only the legacy `.circle` class are migrated to the generic `.label` class when loaded, imported, saved or exported. Stylesheets already using `.label` are preserved to allow backwards-compatible aliases.
 
 ### Preview behaviour
 
-The custom CSS is applied as CSS only (never parsed as HTML). Labels stay draggable even with large or rotated styles. If your CSS hides a label or places it off the page, a normal-sized target remains at its stored position.
+The preview applies your CSS in an isolated layer, scaled to the selected page dimensions. The picker manages label positions and keeps its own controls separate from your styling. Labels remain draggable even when customised or rotated. If a style makes a label difficult to select, turn off **Apply CSS to map preview** to recover the built-in marker.
+
+The preview is a lightweight approximation of Homebrewery, not a complete renderer of the brew's theme. Verify the final result in Homebrewery.
 
 ## Partial-page images
 
-With **Part page (manual)**, expand **Image placement CSS** to copy a `.page img.partialMapImage` rule (absolute position, width %, translate and rotate). Apply it to your image, e.g. `{partialMapImage}`. Rename the class for different placements.
+1. Choose your brew's page size and orientation, load the trace and set its rotation.
+2. Select **Part page (manual)** or click **Move / resize image**.
+3. Drag the image to position it, and use its corner handles to resize it proportionally. Alternatively, enter **Image left (%)**, **Image top (%)** and **Visible width (%)**. The visible height is calculated automatically. **Centre image** centres it without resizing; **Fit to page** fits it proportionally within the page.
+4. Expand **Image placement CSS** and click **Copy image CSS**. Paste the CSS into your brew and apply the generated class to the image:
 
-## Notes
+   ```
+   ![Map](YOUR_IMAGE_URL){partialMapImage}
+   ```
 
-- The image URL option requires the remote server to allow the image to be loaded.
-- Positions assume Homebrewery's `.page` element is the positioning context.
+   The rule sets absolute positioning, percentage width, centring and rotation. Use it instead of a separate full-page image class. Rename the CSS class and its image attribute together if you need different placements on different pages.
+5. Switch back to **Place labels** and place your markers.
+
+Labels are anchored to the page, not the image. Moving or resizing the trace does not move existing labels. Position the image before adding labels for best results.
+
+## Storage and privacy
+
+- Local trace images, placed labels and page/image settings are held for the current session. Copy your markup and image CSS before refreshing or closing the page.
+- Only saved label CSS and the CSS preview preference are persisted by the tool. Saved CSS is specific to the browser and site; it does not automatically transfer to another device, browser or local HTML copy.
+- Download a CSS backup before switching between local and hosted versions. Import it into the other copy and click **Save CSS**.
+- A remote image URL is loaded directly by your browser from its host. Use a direct HTTPS image URL or a local file if the remote image cannot be loaded.
+
+## Hosting and updates
+
+The live tool is hosted on [GitHub Pages](https://telboy007.github.io/homebrewery-map-label-tool/). The application entry point is `index.html`; updates to `main` trigger the GitHub Actions Pages deployment.
+
+If a recently published change does not appear, check the [deployment status](https://github.com/telboy007/homebrewery-map-label-tool/actions/workflows/static.yml) and hard-refresh your browser (Cmd+Shift+R on Mac or Ctrl+Shift+R on Windows/Linux).
+
+## Feedback
+
+Report bugs or suggest improvements in [GitHub Issues](https://github.com/telboy007/homebrewery-map-label-tool/issues).

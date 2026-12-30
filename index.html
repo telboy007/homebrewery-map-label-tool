@@ -398,44 +398,11 @@ async function copy(text,source=$("output")){
 $("copy").onclick=()=>copy($("output").value);
 $("copySelected").onclick=()=>{const l=labels.find(l=>l.id===selected);if(l)copy(labelMarkup(l));};
 $("copyImageCSS").onclick=()=>copy($("imageCSS").value,$("imageCSS"));
-// User CSS is deliberately stored and copied as text, not applied to the tool.
-// Use a stable key so newer picker versions can read the same custom CSS.
-const LEGACY_CSS_STORAGE_KEY="homebrewery-map-label-picker.required-css.v1";
+// User CSS is saved and copied as text; the preview applies it in an isolated layer.
+// Keep storage keys stable so saved CSS and the preview preference survive updates.
 const CSS_STORAGE_KEY="homebrewery-map-label-picker.required-css.v2";
 const CSS_PREVIEW_KEY="homebrewery-map-label-picker.preview-css.v1";
 const cssEditor=$("css"),DEFAULT_CSS=cssEditor.defaultValue;
-// Convert exact legacy class tokens in CSS rule preludes. Leave quoted values,
-// comments, URLs, declaration values and similarly named classes untouched.
-function migrateLegacyCSS(css){
- let alreadyLabel=false;
- const rewrite=prelude=>prelude.replace(/\/\*[\s\S]*?(?:\*\/|$)|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\\[\s\S]|\.(?:circle|label)(?![\w\u0080-\uFFFF\\-])/g,m=>{if(m===".label")alreadyLabel=true;return m===".circle"?".label":m;});
- let out="",start=0,quote="",comment=false,parens=0,brackets=0;
- for(let i=0;i<css.length;i++){
-   const ch=css[i],next=css[i+1];
-   if(comment){if(ch==="*"&&next==="/"){comment=false;i++;}continue;}
-   if(quote){if(ch==="\\"){i++;continue;}if(ch===quote)quote="";continue;}
-   if(ch==="/"&&next==="*"){comment=true;i++;continue;}
-   if(ch==="\""||ch==="'"){quote=ch;continue;}
-   if(ch==="\\"){i++;continue;}
-   if(ch==="("){parens++;continue;}if(ch===")"){parens=Math.max(0,parens-1);continue;}
-   if(ch==="["){brackets++;continue;}if(ch==="]"){brackets=Math.max(0,brackets-1);continue;}
-   if(parens||brackets)continue;
-   if(ch==="{"){
-     const prelude=css.slice(start,i);
-     const trimmed=prelude.replace(/\/\*[\s\S]*?\*\//g,"").trim();
-     out+=(trimmed.startsWith("--")?prelude:rewrite(prelude))+"{";start=i+1;
-   }else if(ch===";"||ch==="}"){out+=css.slice(start,i+1);start=i+1;}
- }
- // A stylesheet already using .label may intentionally keep .circle as a
- // backwards-compatible alias. Preserve it exactly.
- return alreadyLabel?css:out+css.slice(start);
-}
-function normalizeEditorCSS(){
- const converted=migrateLegacyCSS(cssEditor.value);
- const changed=converted!==cssEditor.value;
- if(changed){cssEditor.value=converted;syncCustomPreview();}
- return changed;
-}
 let savedCSS=DEFAULT_CSS,cssStorageAvailable=true;
 // Each visual marker is rendered at the real Homebrewery page size inside a
 // shadow root, scaled as a group. Separate transparent buttons handle input.
@@ -484,7 +451,7 @@ function syncCustomPreview(){
  p.scaleStage.style.setProperty("width",w+"px","important");
  p.scaleStage.style.setProperty("height",h+"px","important");
  p.scaleStage.style.setProperty("transform","scale("+scale+")","important");
- const previewCSS=migrateLegacyCSS(cssEditor.value);
+ const previewCSS=cssEditor.value;
  if(p.applied!==previewCSS){
    // Assigning textContent parses this only as CSS, never as HTML.
    p.custom.textContent=previewCSS;p.applied=previewCSS;
@@ -540,31 +507,16 @@ $("applyCSS").onchange=()=>{
 function cssNotice(text){$("cssStatus").textContent=text;}
 function loadSavedCSS(){
  try{
-   const current=localStorage.getItem(CSS_STORAGE_KEY);
-   const legacy=current===null?localStorage.getItem(LEGACY_CSS_STORAGE_KEY):null;
-   const stored=current!==null?current:legacy;
+   const stored=localStorage.getItem(CSS_STORAGE_KEY);
    cssStorageAvailable=true;
    if(stored===null){cssEditor.value=DEFAULT_CSS;savedCSS=DEFAULT_CSS;cssNotice("Using the default CSS.");return;}
-   const migrated=migrateLegacyCSS(stored);
-   cssEditor.value=migrated;savedCSS=migrated;
-   if(legacy!==null||migrated!==stored){
-     try{
-       // Leave the original v1 key alone, so older downloaded copies still work.
-       localStorage.setItem(CSS_STORAGE_KEY,migrated);
-       cssNotice(migrated!==stored?"Saved CSS loaded; legacy .circle selectors converted to .label.":"Saved CSS loaded.");
-     }catch{
-       savedCSS=stored;cssStorageAvailable=false;
-       cssNotice("Saved CSS loaded, but the migration could not be saved. Download a CSS backup.");
-     }
-   }else cssNotice("Saved CSS loaded.");
+   cssEditor.value=stored;savedCSS=stored;cssNotice("Saved CSS loaded.");
  }catch{
    cssStorageAvailable=false;cssEditor.value=DEFAULT_CSS;savedCSS=DEFAULT_CSS;
    cssNotice("Browser storage unavailable. Use Download CSS to keep a backup.");
  }
 }
 function saveCustomCSS(message="Custom CSS saved in this browser."){
- const converted=normalizeEditorCSS();
- if(converted)message="Custom CSS saved; legacy .circle selectors converted to .label.";
  try{
    localStorage.setItem(CSS_STORAGE_KEY,cssEditor.value);
    savedCSS=cssEditor.value;cssStorageAvailable=true;cssNotice(message);return true;
@@ -578,13 +530,12 @@ function cssEdited(){
 }
 cssEditor.addEventListener("input",cssEdited);
 $("saveCSS").onclick=()=>saveCustomCSS();
-$("copyCSS").onclick=async()=>{const converted=normalizeEditorCSS();const ok=await copy(cssEditor.value,cssEditor);cssNotice(ok?(converted?"CSS copied; legacy .circle selectors converted to .label.":"Current CSS copied to clipboard."):"Copy the selected CSS manually.");};
+$("copyCSS").onclick=async()=>{const ok=await copy(cssEditor.value,cssEditor);cssNotice(ok?"Current CSS copied to clipboard.":"Copy the selected CSS manually.");};
 $("resetCSS").onclick=()=>{
  if(cssEditor.value!==DEFAULT_CSS&&!confirm("Restore the original CSS? This replaces your current custom CSS."))return;
  cssEditor.value=DEFAULT_CSS;saveCustomCSS("Default CSS restored and saved.");syncCustomPreview();
 };
 $("downloadCSS").onclick=()=>{
- normalizeEditorCSS();
  const blob=new Blob([cssEditor.value],{type:"text/css;charset=utf-8"});
  const url=URL.createObjectURL(blob),a=document.createElement("a");
  a.href=url;a.download="homebrewery-map-labels.css";document.body.append(a);
@@ -597,8 +548,8 @@ $("cssFile").addEventListener("change",async e=>{
  if(cssEditor.value!==savedCSS&&!confirm("Replace your unsaved CSS changes with the imported file?"))return;
  try{
    const imported=await file.text();
-   cssEditor.value=migrateLegacyCSS(imported);
-   cssNotice(cssEditor.value!==imported?"CSS imported; legacy .circle selectors converted to .label. Click Save CSS.":"CSS imported. Click Save CSS to remember it in this browser.");syncCustomPreview();
+   cssEditor.value=imported;
+   cssNotice("CSS imported. Click Save CSS to remember it in this browser.");syncCustomPreview();
  }catch{cssNotice("Could not read the CSS file. Try importing it again.");}
 });
 loadSavedCSS();
